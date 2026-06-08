@@ -1,0 +1,1702 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Gulberg Block Puzzle - Arcade Game</title>
+    
+    <!-- Premium Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;800;900&family=JetBrains+Mono:wght@400;700;850&display=swap" rel="stylesheet">
+    
+    <!-- Tailwind CSS (via official high-speed CDN) -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            fontFamily: {
+              sans: ["Outfit", "system-ui", "-apple-system", "sans-serif"],
+              mono: ["JetBrains Mono", "monospace"]
+            }
+          }
+        }
+      }
+    </script>
+    
+    <!-- Lucide Icons (via fast unpkg CDN) -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <style>
+      /* Glowing Pulse and Retro Visual Effects */
+      body {
+        background-color: #0c0f1d;
+        color: #f3f4f6;
+        user-select: none;
+        -webkit-user-select: none;
+        overflow-x: hidden;
+      }
+
+      /* Glass panel backdrop filter */
+      .glass-panel {
+        background: rgba(15, 22, 42, 0.75);
+        backdrop-filter: blur(12px);
+        border: 1px solid rgba(255, 255, 255, 0.08);
+      }
+
+      /* Bevel edge style for retro toy pixel art brick blocks */
+      .classic-bevel {
+        box-shadow: 
+          inset 2px 2px 0px rgba(255, 255, 255, 0.4),
+          inset -2px -2px 0px rgba(0, 0, 0, 0.4);
+      }
+
+      /* Neon ambient shadow outlines */
+      .neon-glow-cyan {
+        box-shadow: 0 0 15px rgba(6, 182, 212, 0.45);
+      }
+
+      .neon-glow-pink {
+        box-shadow: 0 0 15px rgba(236, 72, 153, 0.45);
+      }
+
+      /* Disables regular cursor when dynamic blocks are dragged above for precision tracking */
+      .drag-active {
+        cursor: none !important;
+      }
+
+      /* Subtle line-clear burst animation */
+      @keyframes cell-burst {
+        0% {
+          transform: scale(1);
+          opacity: 1;
+          filter: brightness(2) saturate(1.5);
+        }
+        100% {
+          transform: scale(0.15);
+          opacity: 0;
+          filter: brightness(0.5);
+        }
+      }
+
+      .animate-cell-burst {
+        animation: cell-burst 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+      }
+
+      /* Playful splash screen entry animation */
+      @keyframes float-up {
+        0% { transform: translateY(20px); opacity: 0; }
+        100% { transform: translateY(0); opacity: 1; }
+      }
+
+      .animate-float-up {
+        animation: float-up 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+      }
+
+      /* Shake animation for Game Over panel impact */
+      @keyframes shake {
+        10%, 90% { transform: translate3d(-1px, 0, 0); }
+        20%, 80% { transform: translate3d(2px, 0, 0); }
+        35%, 45%, 65%, 75% { transform: translate3d(-3px, 0, 0); }
+        30%, 50%, 70% { transform: translate3d(3px, 0, 0); }
+      }
+
+      .animate-shake {
+        animation: shake 0.35s cubic-bezier(.36,.07,.19,.97) both;
+      }
+
+      /* Custom stylized scrollbars inside local leaderboards */
+      ::-webkit-scrollbar {
+        width: 6px;
+      }
+      ::-webkit-scrollbar-track {
+        background: #080a13;
+      }
+      ::-webkit-scrollbar-thumb {
+        background: #1e293b;
+        border-radius: 3px;
+      }
+      ::-webkit-scrollbar-thumb:hover {
+        background: #334155;
+      }
+    </style>
+  </head>
+  <body class="min-h-screen py-2 px-2.5 flex flex-col items-center justify-center select-none overflow-hidden">
+    
+    <!-- Neon backdrops -->
+    <div class="absolute top-[-15%] left-[-10%] w-[55%] h-[40%] bg-cyan-500/5 rounded-full blur-[100px] pointer-events-none"></div>
+    <div class="absolute bottom-[-10%] right-[-10%] w-[50%] h-[40%] bg-pink-500/5 rounded-full blur-[100px] pointer-events-none"></div>
+
+    <!-- Active Pop Score Floating Points Overlay -->
+    <div id="pop-container" class="fixed inset-0 pointer-events-none z-50"></div>
+
+    <!-- Main Game Frame -->
+    <main class="w-full max-w-[340px] flex flex-col gap-2 flex-1 justify-center z-10 select-none animate-float-up">
+      
+      <!-- HEADER DASHBOARD PANEL -->
+      <header class="w-full flex flex-col gap-2 relative select-none">
+        
+        <!-- Top Toolbar with Branding, Themeing & Synthesizer controls -->
+        <div class="flex items-center justify-between gap-2.5">
+          <!-- Branded logo with neon click action -->
+          <div class="flex items-center gap-1.5 group cursor-pointer" id="logo-trigger">
+            <div class="p-1.5 rounded-lg bg-gradient-to-tr from-cyan-500 to-purple-600 shadow-md neon-glow-cyan flex items-center justify-center transition-transform active:scale-95 duration-200">
+              <i data-lucide="sparkles" class="h-4.5 w-4.5 text-white animate-pulse"></i>
+            </div>
+            <div>
+              <h1 class="text-base font-black tracking-wider bg-gradient-to-r from-cyan-400 via-fuchsia-400 to-yellow-300 bg-clip-text text-transparent select-none uppercase leading-none">
+                GULBERG <span class="text-white hover:text-cyan-300 transition-colors">PUZZLE</span>
+              </h1>
+              <p class="text-[8px] font-bold text-gray-500 tracking-wider uppercase font-mono leading-none mt-0.5">
+                Arcade Block System
+              </p>
+            </div>
+          </div>
+
+          <!-- Settings Pill Controls -->
+          <div class="flex items-center gap-1.5">
+            <!-- Theme Select Switcher -->
+            <div class="flex items-center bg-slate-900/90 border border-white/5 rounded-lg p-0.5 shadow-inner" id="theme-selector-pill">
+              <button onclick="setThemeType('neon')" id="theme-btn-neon" class="px-1.5 py-0.5 text-[9px] rounded-md font-bold transition-all capitalize border border-transparent bg-gradient-to-r from-cyan-500/20 to-purple-500/20 text-cyan-400 border-cyan-500/30">
+                neon
+              </button>
+              <button onclick="setThemeType('glass')" id="theme-btn-glass" class="px-1.5 py-0.5 text-[9px] rounded-md font-bold transition-all capitalize border border-transparent text-gray-400 hover:text-gray-200">
+                glass
+              </button>
+              <button onclick="setThemeType('retro')" id="theme-btn-retro" class="px-1.5 py-0.5 text-[9px] rounded-md font-bold transition-all capitalize border border-transparent text-gray-400 hover:text-gray-200">
+                retro
+              </button>
+            </div>
+
+            <!-- Web synthesized Sound Control Switches -->
+            <div class="flex items-center gap-0.5 bg-slate-900/95 border border-white/5 p-0.5 rounded-lg">
+              <button onclick="toggleAudioSfx()" id="sfx-toggle-btn" class="p-1 rounded-md transition-all bg-slate-800 text-cyan-400 hover:bg-slate-700" title="Mute/Unmute SFX">
+                <i data-lucide="volume-2" class="h-3 w-3"></i>
+              </button>
+              <button onclick="toggleAudioMusic()" id="music-toggle-btn" class="p-1 rounded-md transition-all text-gray-500 hover:text-gray-300" title="Play Procedural Synth Beats">
+                <i data-lucide="music" class="h-3 w-3"></i>
+              </button>
+            </div>
+
+            <!-- Gameplay Manual Instructions -->
+            <button onclick="toggleManualPanel()" id="manual-toggle-btn" class="p-1 rounded-md transition-all border bg-slate-900/95 border-white/5 text-gray-400 hover:text-cyan-400 hover:border-cyan-500/25" title="How to play">
+              <i data-lucide="help-circle" class="h-3.5 w-3.5"></i>
+            </button>
+
+            <!-- Fullscreen Button -->
+            <button onclick="toggleFullscreen()" id="fullscreen-toggle-btn" class="p-1 rounded-md transition-all border bg-slate-900/95 border-white/5 text-gray-400 hover:text-cyan-400 hover:border-cyan-500/25 cursor-pointer" title="Toggle Fullscreen">
+              <i data-lucide="maximize" class="h-3.5 w-3.5"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- High-contrast score stat panels -->
+        <div class="grid grid-cols-3 gap-1.5">
+          <!-- Active Score -->
+          <div class="glass-panel rounded-xl py-1.5 px-2 flex flex-col items-center justify-center relative overflow-hidden shadow-sm border border-white/5">
+            <p class="text-[8px] font-bold text-gray-400 tracking-widest uppercase font-mono mb-0.5">SCORE</p>
+            <div id="score-val" class="text-lg font-black font-mono text-white leading-none">0</div>
+            <div class="absolute bottom-0 inset-x-0 h-0.5 bg-cyan-400"></div>
+          </div>
+
+          <!-- Personal High Best -->
+          <div class="glass-panel rounded-xl py-1.5 px-2 flex flex-col items-center justify-center relative overflow-hidden shadow-sm border border-white/5">
+            <p class="text-[8px] font-bold text-gray-400 tracking-widest uppercase font-mono mb-0.5 flex items-center gap-1">
+              <i data-lucide="trophy" class="h-2 w-2 text-yellow-400"></i> BEST
+            </p>
+            <div id="highscore-val" class="text-lg font-black font-mono text-yellow-300 leading-none">0</div>
+            <div class="absolute bottom-0 inset-x-0 h-0.5 bg-yellow-400"></div>
+          </div>
+
+          <!-- Hot Combo Multiplier -->
+          <div id="combo-card-container" class="glass-panel rounded-xl py-1.5 px-2 flex flex-col items-center justify-center relative overflow-hidden transition-all duration-300 shadow-sm border border-white/5">
+            <p class="text-[8px] font-bold text-gray-400 tracking-widest uppercase font-mono mb-0.5 flex items-center gap-1">
+              <i data-lucide="flame" class="h-2 w-2 text-gray-500" id="combo-badge-icon"></i> COMBO
+            </p>
+            <div id="combo-val" class="text-lg font-black font-mono text-gray-500 leading-none">0x</div>
+            <div class="absolute bottom-0 inset-x-0 h-0.5 bg-transparent" id="combo-active-strip"></div>
+          </div>
+        </div>
+
+        <!-- How To Play Informational Overlay -->
+        <div id="manual-panel" class="hidden glass-panel border-cyan-500/20 rounded-xl p-3 shadow-xl select-none text-[11px] text-gray-300 flex flex-col gap-1 z-20">
+          <h3 class="font-extrabold text-cyan-400 uppercase tracking-widest flex items-center gap-1 font-mono mb-0.5">
+            <i data-lucide="info" class="h-3.5 w-3.5"></i> HOW TO PLAY GULBERG PUZZLE:
+          </h3>
+          <ul class="list-disc pl-3.5 flex flex-col gap-0.5 text-gray-300">
+            <li><strong class="text-white">Mouse/Touch Drag:</strong> Drag any shape from bottom hold slots on the screen and drop onto the 8x8 Board to place it.</li>
+            <li><strong class="text-white">Laptop Trackpad / Click Mode:</strong> Click a shape to highlight it, hover over the grid, and click any valid grid cell to drop.</li>
+            <li><strong class="text-white">Line Clear Collapses:</strong> Build vertical/horizontal lines across the board to clear them and stack combo index score!</li>
+          </ul>
+        </div>
+      </header>
+
+      <!-- 8X8 DIGITAL GAMEPLAY BOARD -->
+      <div class="relative w-full max-w-[320px] aspect-square mx-auto p-1.5 rounded-2xl glass-panel shadow-2xl border border-white/10 select-none">
+        <!-- Ambience neon highlight backdrops -->
+        <div class="absolute inset-0 bg-gradient-to-tr from-cyan-500/5 via-purple-500/5 to-transparent rounded-2xl pointer-events-none blur-xl"></div>
+        
+        <!-- The actual Grid blocks coordinate container -->
+        <div id="arcade-block-grid" class="grid grid-cols-8 grid-rows-8 gap-[3px] w-full h-full p-0.5 animate-fade-in"></div>
+
+        <!-- Mini indicators -->
+        <div class="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-white/5"></div>
+        <div class="absolute top-1 left-1 w-1.5 h-1.5 rounded-full bg-white/5"></div>
+        <div class="absolute bottom-1 right-1 w-1.5 h-1.5 rounded-full bg-white/5"></div>
+        <div class="absolute bottom-1 left-1 w-1.5 h-1.5 rounded-full bg-white/5"></div>
+      </div>
+
+      <!-- Action Indicator Text for Select-to-Click users -->
+      <div id="action-tip-banner" class="hidden text-center justify-center animate-pulse py-0.5">
+        <span class="bg-cyan-500/15 text-cyan-400 border border-cyan-500/20 rounded-full px-3 py-0.5 text-[9px] font-bold tracking-wider uppercase shadow-md leading-none">
+          TAP BOARD GRID CELL TO PLACE BLOCK!
+        </span>
+      </div>
+
+      <!-- BOTTOM SHAPE HOLDING DECK -->
+      <div class="w-full max-w-[320px] mx-auto p-1.5 rounded-2xl glass-panel relative border border-white/5 shadow-xl">
+        <div id="holding-deck-tray" class="grid grid-cols-3 gap-1.5"></div>
+      </div>
+
+      <!-- DIRECT CONVENIENT RESET AND PAUSE CONTROLS -->
+      <div class="flex items-center justify-center gap-2 mt-0.5">
+        <button onclick="triggerBoardReset()" class="px-3 py-1.5 bg-slate-900/40 hover:bg-slate-900/70 border border-white/5 hover:border-white/10 text-gray-400 hover:text-white rounded-lg text-[9px] font-extrabold tracking-widest uppercase flex items-center gap-1 shadow-md transition-all active:scale-95 cursor-pointer">
+          <i data-lucide="rotate-ccw" class="h-3 w-3"></i> RESET GRID BOARD
+        </button>
+      </div>
+
+    </main>
+
+    <!-- FLOATING MICRO-DRAG WRAPPER FOR POINTER ACTIONS -->
+    <div id="floating-drag-ghost" class="fixed pointer-events-none z-50 select-none hidden flex flex-col gap-1.5"></div>
+
+    <!-- GAME OVER OVERLAY SCREEN OVER MODAL -->
+    <div id="gameover-modal-overlay" class="fixed inset-0 bg-black/85 backdrop-blur-xl z-50 flex items-center justify-center p-4 overflow-y-auto hidden">
+      <div class="absolute inset-0 bg-gradient-to-tr from-purple-900/10 via-red-950/10 to-transparent pointer-events-none"></div>
+
+      <!-- Gameover Card -->
+      <div class="w-full max-w-md glass-panel border-red-500/30 rounded-3xl p-6 shadow-2xl relative overflow-hidden flex flex-col items-center text-center animate-shake">
+        
+        <div class="absolute -top-12 left-1/2 -to-x-12 w-44 h-44 rounded-full bg-red-500/10 blur-3xl pointer-events-none"></div>
+
+        <!-- Trophy ribbon indicator -->
+        <div class="mb-3.5 relative">
+          <div class="w-16 h-16 rounded-full bg-gradient-to-tr from-red-500 via-orange-500 to-yellow-400 p-[2px] shadow-lg flex items-center justify-center">
+            <div class="w-full h-full rounded-full bg-slate-900 flex items-center justify-center">
+              <i data-lucide="trophy" class="h-8 w-8 text-yellow-500"></i>
+            </div>
+          </div>
+          <div id="new-record-tag" class="hidden absolute -bottom-1 -right-4 px-2 py-0.5 bg-yellow-400 text-black text-[9px] font-black tracking-widest uppercase rounded-full shadow border border-white animate-pulse">
+            NEW BEST
+          </div>
+        </div>
+
+        <!-- Headings -->
+        <h2 class="text-3xl font-black tracking-tight text-white mb-0.5 uppercase">GAME OVER</h2>
+        <p class="text-[10px] font-bold text-gray-400 tracking-widest uppercase mb-4.5 font-mono">
+          NO VALID PLACEMENTS MOVE REMAINING
+        </p>
+
+        <!-- Dynamic Final Ribbon -->
+        <div class="w-full bg-slate-950/70 border border-white/5 rounded-2xl p-4 mb-3.5 relative shadow-inner">
+          <p class="text-[9px] font-bold tracking-widest text-gray-500 font-mono mb-1 uppercase">FINAL SCORE ACHIEVED</p>
+          <div id="go-final-score" class="text-5xl font-extrabold tracking-tighter text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 via-pink-400 to-yellow-300 font-mono py-1">0</div>
+          <div id="go-pb-status" class="text-[11px] font-bold text-gray-450 mt-1 font-mono text-gray-400 flex items-center justify-center gap-1">
+            <i data-lucide="award" class="h-3.5 w-3.5 text-yellow-400"></i> BEST HIGH: 0
+          </div>
+        </div>
+
+        <!-- Stats row Grid -->
+        <div class="w-full grid grid-cols-2 gap-2.5 mb-4 font-mono text-xs">
+          <div class="bg-white/5 border border-white/5 rounded-xl p-2.5 flex flex-col items-center">
+            <i data-lucide="zap" class="h-4 w-4 text-cyan-400 mb-1"></i>
+            <span class="text-[10px] text-gray-500 font-bold uppercase">BLOCKS PLACED</span>
+            <span id="stat-blocks" class="text-white font-extrabold text-sm mt-0.5">0</span>
+          </div>
+          <div class="bg-white/5 border border-white/5 rounded-xl p-2.5 flex flex-col items-center">
+            <i data-lucide="flame" class="h-4 w-4 text-orange-400 mb-1"></i>
+            <span class="text-[10px] text-gray-500 font-bold uppercase">MAX COMBO</span>
+            <span id="stat-combo" class="text-white font-extrabold text-sm mt-0.5">0x</span>
+          </div>
+        </div>
+
+        <!-- Local High Score Leaderboard Entry Form -->
+        <form id="submission-card-form" class="w-full flex flex-col gap-2 mb-4 bg-cyan-950/10 border border-cyan-500/20 p-3 rounded-2xl">
+          <p class="text-[11px] font-semibold text-cyan-400 font-mono tracking-wider flex items-center justify-center gap-1">
+            ✨ SUBMIT SCORE TO LOCAL LEADERBOARD:
+          </p>
+          <div class="flex gap-2">
+            <input type="text" id="player-initials-input" placeholder="ENTER INITIALS" class="flex-1 bg-black/50 border border-white/10 rounded-xl px-3 py-1.5 text-xs text-center text-white font-mono tracking-widest font-extrabold focus:outline-none focus:border-cyan-400 uppercase" required maxlength="10">
+            <button type="submit" class="bg-cyan-500 hover:bg-cyan-400 active:scale-95 text-black font-extrabold text-xs px-4 rounded-xl transition-all font-mono tracking-wider uppercase">SUBMIT</button>
+          </div>
+        </form>
+
+        <!-- Top Leaders Local Standings -->
+        <div class="w-full bg-slate-950/40 rounded-2xl p-3.5 border border-white/5 mb-5 text-left max-h-[130px] overflow-y-auto">
+          <h4 class="text-[9px] font-bold tracking-widest text-cyan-400 font-mono mb-2 uppercase flex items-center justify-between">
+            🏆 TOP LEADERS STANDINGS <span>(LOCAL CACHE)</span>
+          </h4>
+          <div id="modal-scores-list" class="flex flex-col gap-1.5 font-mono text-xs"></div>
+        </div>
+
+        <!-- Revive Board Link Action Button -->
+        <a id="revive-anchor-btn" href="https://github.com/aamirnaeem07" target="_blank" onclick="triggerBoardRevive(event)" class="w-full py-3.5 mb-2 px-4 bg-gradient-to-r from-emerald-500 via-teal-500 to-cyan-500 hover:from-emerald-400 hover:to-cyan-400 text-black font-black text-xs tracking-widest uppercase rounded-2xl shadow-xl transition-all hover:scale-102 active:scale-98 duration-100 flex items-center justify-center gap-1.5 cursor-pointer border border-emerald-400/30">
+          <i data-lucide="zap" class="h-4 w-4 text-black animate-pulse"></i> ⚡ REVIVE BOARD (CLEAR 50% BLOCKS)
+        </a>
+
+        <!-- Replay Actions -->
+        <button onclick="restartFromGameOver()" class="w-full py-3.5 bg-gradient-to-r from-red-500 via-orange-500 to-yellow-500 hover:from-red-400 hover:to-yellow-400 text-white font-black text-xs tracking-widest uppercase rounded-2xl shadow-xl transition-transform active:scale-98 duration-100 flex items-center justify-center gap-1.5 cursor-pointer">
+          <i data-lucide="refresh-cw" class="h-4 w-4 animate-spin"></i> REPLAY GULBERG PUZZLE
+        </button>
+
+      </div>
+    </div>
+
+
+    <!-- COMPACT FOOTER -->
+    <footer class="w-full text-center text-[10px] text-gray-600 font-mono select-none mt-4 border-t border-white/5 py-1 z-10 leading-none">
+      GULBERG BLOCK PUZZLE | SECURE PROCEDURAL WEB AUDIO SYNTHESIS
+    </footer>
+
+    <!-- INTERACTIVE ARCADE STANDALONE ENGINE SCRIPT -->
+    <script>
+      // ----------------------------------------------------
+      // GLOBAL CONFIGS & GAMEPLAY VARIABLES
+      // ----------------------------------------------------
+      // CONFIGURATION: Customize this to whatever url link you want for the GitHub live site!
+      const REVIVE_LINK = "https://www.effectivecpmnetwork.com/np2amtqkk?key=9511d11b59321f4e9abe0cadca38de2d";
+      const GRID_SIZE = 8;
+      let activeTheme = 'neon';
+      
+      let gameScore = 0;
+      let gameHighScore = 0;
+      let gameCombo = 0;
+      let gameMaxCombo = 0;
+      let blocksPlacedCount = 0;
+      
+      let gridBoard = [];
+      let currentHoldingShapes = [null, null, null];
+      
+      // Select controls (accessibility single-click mechanism)
+      let selectedShapeObj = null;
+      let selectedShapeIdx = null;
+
+      // Realtime pointer dragging variables
+      let draggedShapeObj = null;
+      let draggedShapeIdx = null;
+      let dragOffset = { x: 0, y: 0 };
+      let draggedElementSource = null;
+
+      // Current shape previews hover cells coordinates array
+      let currentHoverCells = [];
+      let currentHoverRow = null;
+      let currentHoverCol = null;
+
+      // Color glow styles for toys blocks
+      const COLOR_PALETTES = {
+        neonCyan: { color: 'from-cyan-400 to-blue-500 bg-cyan-500', glow: '#06b6d4' },
+        neonPink: { color: 'from-pink-400 to-purple-600 bg-pink-500', glow: '#ec4899' },
+        neonGold: { color: 'from-amber-300 to-yellow-500 bg-yellow-400', glow: '#f59e0b' },
+        neonLime: { color: 'from-emerald-400 to-lime-500 bg-lime-400', glow: '#84cc16' },
+        neonViolet: { color: 'from-violet-400 to-fuchsia-600 bg-violet-500', glow: '#8b5cf6' },
+        neonOrange: { color: 'from-orange-400 to-red-500 bg-orange-500', glow: '#f97316' },
+        neonEmerald: { color: 'from-teal-400 to-emerald-600 bg-emerald-500', glow: '#10b981' },
+        neonRuby: { color: 'from-rose-400 to-red-600 bg-red-500', glow: '#f43f5e' }
+      };
+      const PALETTE_KEYS = Object.keys(COLOR_PALETTES);
+
+      // Shapes Template Matrix declarations
+      const SHAPE_DECK_TEMPLATES = [
+        { matrix: [[1]], name: 'dot', colorKey: 'neonLime' },
+        { matrix: [[1, 1]], name: 'line_h_2', colorKey: 'neonCyan' },
+        { matrix: [[1], [1]], name: 'line_v_2', colorKey: 'neonCyan' },
+        { matrix: [[1, 1, 1]], name: 'line_h_3', colorKey: 'neonGold' },
+        { matrix: [[1], [1], [1]], name: 'line_v_3', colorKey: 'neonGold' },
+        { matrix: [[1, 1, 1, 1]], name: 'line_h_4', colorKey: 'neonPink' },
+        { matrix: [[1], [1], [1], [1]], name: 'line_v_4', colorKey: 'neonPink' },
+        { matrix: [[1, 1, 1, 1, 1]], name: 'line_h_5', colorKey: 'neonRuby' },
+        { matrix: [[1], [1], [1], [1], [1]], name: 'line_v_5', colorKey: 'neonRuby' },
+        { matrix: [[1, 1], [1, 1]], name: 'square_2', colorKey: 'neonViolet' },
+        { matrix: [[1, 1, 1], [1, 1, 1], [1, 1, 1]], name: 'square_3', colorKey: 'neonOrange' },
+        { matrix: [[1, 1, 1], [0, 1, 0]], name: 't_shape_1', colorKey: 'neonGold' },
+        { matrix: [[0, 1, 0], [1, 1, 1]], name: 't_shape_2', colorKey: 'neonGold' },
+        { matrix: [[1, 0], [1, 1], [1, 0]], name: 't_shape_3', colorKey: 'neonGold' },
+        { matrix: [[1, 1, 0], [0, 1, 1]], name: 'z_shape', colorKey: 'neonEmerald' },
+        { matrix: [[0, 1, 1], [1, 1, 0]], name: 's_shape', colorKey: 'neonEmerald' },
+        { matrix: [[1, 1], [1, 0]], name: 'corner_mini_1', colorKey: 'neonCyan' },
+        { matrix: [[1, 1], [0, 1]], name: 'corner_mini_2', colorKey: 'neonCyan' },
+        { matrix: [[1, 0], [1, 1]], name: 'corner_mini_3', colorKey: 'neonCyan' },
+        { matrix: [[0, 1], [1, 1]], name: 'corner_mini_4', colorKey: 'neonCyan' },
+        { matrix: [[1, 1, 1], [1, 0, 0], [1, 0, 0]], name: 'l_large_1', colorKey: 'neonPink' },
+        { matrix: [[1, 1, 1], [0, 0, 1], [0, 0, 1]], name: 'l_large_2', colorKey: 'neonPink' },
+        { matrix: [[1, 0, 0], [1, 0, 0], [1, 1, 1]], name: 'l_large_3', colorKey: 'neonPink' },
+        { matrix: [[0, 0, 1], [0, 0, 1], [1, 1, 1]], name: 'l_large_4', colorKey: 'neonPink' }
+      ];
+
+      // ----------------------------------------------------
+      // PROCEDURAL HIGH-FIDELITY WEB AUDIO SYNTHESIZER
+      // ----------------------------------------------------
+      class ProceduralSynthesizer {
+        constructor() {
+          this.ctx = null;
+          this.isSfxEnabled = true;
+          this.isMusicEnabled = false;
+          this.musicInterval = null;
+          this.isMusicPlaying = false;
+        }
+
+        initContext() {
+          if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (AudioCtx) {
+              this.ctx = new AudioCtx();
+            }
+          }
+          if (this.ctx && this.ctx.state === 'suspended') {
+            this.ctx.resume();
+          }
+        }
+
+        playSoftTick() {
+          if (!this.isSfxEnabled) return;
+          this.initContext();
+          if (!this.ctx) return;
+
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(220, this.ctx.currentTime);
+          osc.frequency.exponentialRampToValueAtTime(1200, this.ctx.currentTime + 0.05);
+
+          gain.gain.setValueAtTime(0.04, this.ctx.currentTime);
+          gain.gain.linearRampToValueAtTime(0.001, this.ctx.currentTime + 0.05);
+
+          osc.start();
+          osc.stop(this.ctx.currentTime + 0.05);
+        }
+
+        playThumpPlace() {
+          if (!this.isSfxEnabled) return;
+          this.initContext();
+          if (!this.ctx) return;
+
+          const now = this.ctx.currentTime;
+          
+          const osc1 = this.ctx.createOscillator();
+          const gain1 = this.ctx.createGain();
+          osc1.connect(gain1);
+          gain1.connect(this.ctx.destination);
+          osc1.type = 'sine';
+          osc1.frequency.setValueAtTime(140, now);
+          osc1.frequency.exponentialRampToValueAtTime(70, now + 0.15);
+          gain1.gain.setValueAtTime(0.12, now);
+          gain1.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+          osc1.start();
+          osc1.stop(now + 0.18);
+
+          const osc2 = this.ctx.createOscillator();
+          const gain2 = this.ctx.createGain();
+          osc2.connect(gain2);
+          gain2.connect(this.ctx.destination);
+          osc2.type = 'triangle';
+          osc2.frequency.setValueAtTime(800, now);
+          osc2.frequency.exponentialRampToValueAtTime(300, now + 0.06);
+          gain2.gain.setValueAtTime(0.02, now);
+          gain2.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+          osc2.start();
+          osc2.stop(now + 0.07);
+        }
+
+        playBuzzerIllegal() {
+          if (!this.isSfxEnabled) return;
+          this.initContext();
+          if (!this.ctx) return;
+
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(120, now);
+          osc.frequency.setValueAtTime(100, now + 0.08);
+
+          const bpf = this.ctx.createBiquadFilter();
+          bpf.type = 'bandpass';
+          bpf.frequency.setValueAtTime(300, now);
+
+          osc.disconnect(gain);
+          osc.connect(bpf);
+          bpf.connect(gain);
+
+          gain.gain.setValueAtTime(0.08, now);
+          gain.gain.setValueAtTime(0.0, now + 0.06);
+          gain.gain.setValueAtTime(0.08, now + 0.08);
+          gain.gain.linearRampToValueAtTime(0.001, now + 0.18);
+
+          osc.start();
+          osc.stop(now + 0.2);
+        }
+
+        playChimeClear(level = 0) {
+          if (!this.isSfxEnabled) return;
+          this.initContext();
+          if (!this.ctx) return;
+
+          const now = this.ctx.currentTime;
+          const scales = [
+            [261.63, 329.63, 392.00, 440.00, 523.25], // C Major
+            [293.66, 349.23, 440.00, 523.25, 587.33], // D Minor 7
+            [329.63, 392.00, 493.88, 587.33, 659.25], // Em pentatonic
+            [392.00, 440.00, 523.25, 587.33, 698.46, 783.99] // High G Maj
+          ];
+
+          const scale = scales[Math.min(level - 1, scales.length - 1)] || scales[0];
+          scale.forEach((freq, idx) => {
+            if (!this.ctx) return;
+            const noteTime = now + idx * 0.07;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(freq, noteTime);
+
+            gain.gain.setValueAtTime(0, now);
+            gain.gain.linearRampToValueAtTime(0.08, noteTime + 0.01);
+            gain.gain.exponentialRampToValueAtTime(0.001, noteTime + 0.4);
+
+            osc.start(noteTime);
+            osc.stop(noteTime + 0.45);
+          });
+        }
+
+        playGameOverSweep() {
+          if (!this.isSfxEnabled) return;
+          this.initContext();
+          if (!this.ctx) return;
+
+          const now = this.ctx.currentTime;
+          const freqs = [150, 225, 300, 375];
+
+          freqs.forEach((freq) => {
+            if (!this.ctx) return;
+            const osc = this.ctx.createOscillator();
+            const filter = this.ctx.createBiquadFilter();
+            const gain = this.ctx.createGain();
+
+            osc.connect(filter);
+            filter.connect(gain);
+            gain.connect(this.ctx.destination);
+
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(freq, now);
+            osc.frequency.linearRampToValueAtTime(freq * 0.5, now + 1.2);
+
+            filter.type = 'lowpass';
+            filter.frequency.setValueAtTime(800, now);
+            filter.frequency.exponentialRampToValueAtTime(50, now + 1.25);
+
+            gain.gain.setValueAtTime(0.06, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 1.4);
+
+            osc.start();
+            osc.stop(now + 1.5);
+          });
+        }
+
+        startMusicArpeggiator() {
+          if (this.isMusicPlaying) return;
+          this.isMusicPlaying = true;
+          let tempo = 0;
+
+          const chordProg = [
+            [130.81, 164.81, 196.00, 246.94], // Cmaj7
+            [146.83, 174.61, 220.00, 261.63], // Dm7
+            [110.00, 130.81, 164.81, 220.00], // Am7
+            [116.54, 138.59, 174.61, 207.65]  // A#maj7
+          ];
+
+          const playAmbientChord = () => {
+            if (!this.isMusicEnabled || !this.ctx) return;
+            const now = this.ctx.currentTime;
+            const chordIdx = Math.floor(tempo / 4) % chordProg.length;
+            const notes = chordProg[chordIdx];
+
+            notes.forEach((freq, idx) => {
+              if (!this.ctx) return;
+              const osc = this.ctx.createOscillator();
+              const filter = this.ctx.createBiquadFilter();
+              const gainNode = this.ctx.createGain();
+
+              osc.connect(filter);
+              filter.connect(gainNode);
+              gainNode.connect(this.ctx.destination);
+
+              osc.type = 'triangle';
+              osc.frequency.setValueAtTime(freq, now);
+
+              filter.type = 'lowpass';
+              filter.frequency.setValueAtTime(150 + idx * 50, now);
+
+              gainNode.gain.setValueAtTime(0, now);
+              gainNode.gain.linearRampToValueAtTime(0.02, now + 0.5);
+              gainNode.gain.exponentialRampToValueAtTime(0.001, now + 1.95);
+
+              osc.start(now);
+              osc.stop(now + 2.0);
+            });
+
+            // Gentle heartbeat pulse kick drum
+            if (tempo % 2 === 0) {
+              const kick = this.ctx.createOscillator();
+              const kickGain = this.ctx.createGain();
+              kick.connect(kickGain);
+              kickGain.connect(this.ctx.destination);
+              kick.frequency.setValueAtTime(60, now);
+              kick.frequency.exponentialRampToValueAtTime(0.01, now + 0.15);
+              kickGain.gain.setValueAtTime(0.04, now);
+              kickGain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+              kick.start(now);
+              kick.stop(now + 0.18);
+            }
+
+            tempo++;
+          };
+
+          this.musicInterval = setInterval(playAmbientChord, 1800);
+          playAmbientChord();
+        }
+
+        stopMusic() {
+          if (this.musicInterval) {
+            clearInterval(this.musicInterval);
+            this.musicInterval = null;
+          }
+          this.isMusicPlaying = false;
+        }
+      }
+
+      const Synth = new ProceduralSynthesizer();
+
+      // ----------------------------------------------------
+      // APP AUDIO SETTINGS INTERFACE TRIGGERS
+      // ----------------------------------------------------
+      function toggleAudioSfx() {
+        const active = !Synth.isSfxEnabled;
+        Synth.isSfxEnabled = active;
+        const btn = document.getElementById('sfx-toggle-btn');
+        if (active) {
+          btn.className = "p-1.5 rounded-lg transition-all bg-slate-800 text-cyan-400 hover:bg-slate-700";
+          btn.innerHTML = `<i data-lucide="volume-2" class="h-4 w-4"></i>`;
+          Synth.playSoftTick();
+        } else {
+          btn.className = "p-1.5 rounded-lg transition-all text-gray-500 hover:text-gray-300";
+          btn.innerHTML = `<i data-lucide="volume-x" class="h-4 w-4"></i>`;
+        }
+        lucide.createIcons();
+      }
+
+      function toggleAudioMusic() {
+        const active = !Synth.isMusicEnabled;
+        Synth.isMusicEnabled = active;
+        const btn = document.getElementById('music-toggle-btn');
+        if (active) {
+          btn.className = "p-1.5 rounded-lg transition-all bg-gradient-to-tr from-cyan-500/10 to-purple-500/10 text-pink-400 border border-pink-500/20 animate-pulse";
+          Synth.startMusicArpeggiator();
+        } else {
+          btn.className = "p-1.5 rounded-lg transition-all text-gray-500 hover:text-gray-300";
+          Synth.stopMusic();
+        }
+        if (Synth.isSfxEnabled) Synth.playSoftTick();
+      }
+
+      function toggleManualPanel() {
+        const panel = document.getElementById('manual-panel');
+        panel.classList.toggle('hidden');
+        if (Synth.isSfxEnabled) Synth.playSoftTick();
+      }
+
+      // ----------------------------------------------------
+      // FULLSCREEN INTERACTIVE COMMANDS
+      // ----------------------------------------------------
+      function toggleFullscreen() {
+        try {
+          if (!document.fullscreenElement) {
+            const element = document.documentElement;
+            if (element.requestFullscreen) {
+              element.requestFullscreen();
+            } else if (element.webkitRequestFullscreen) { /* Safari */
+              element.webkitRequestFullscreen();
+            } else if (element.msRequestFullscreen) { /* IE11 */
+              element.msRequestFullscreen();
+            }
+          } else {
+            if (document.exitFullscreen) {
+              document.exitFullscreen();
+            } else if (document.webkitExitFullscreen) {
+              document.webkitExitFullscreen();
+            } else if (document.msExitFullscreen) {
+              document.msExitFullscreen();
+            }
+          }
+        } catch (error) {
+          console.warn("Fullscreen toggle fell back.", error);
+        }
+      }
+
+      // Sync listeners of Fullscreen
+      document.addEventListener('fullscreenchange', handleFullscreenStatusCheck);
+      document.addEventListener('webkitfullscreenchange', handleFullscreenStatusCheck);
+      document.addEventListener('mozfullscreenchange', handleFullscreenStatusCheck);
+      document.addEventListener('MSFullscreenChange', handleFullscreenStatusCheck);
+
+      function handleFullscreenStatusCheck() {
+        const btn = document.getElementById('fullscreen-toggle-btn');
+        if (!btn) return;
+
+        if (document.fullscreenElement) {
+          btn.innerHTML = `<i data-lucide="minimize" class="h-3.5 w-3.5 text-cyan-400"></i>`;
+        } else {
+          btn.innerHTML = `<i data-lucide="maximize" class="h-3.5 w-3.5"></i>`;
+        }
+        lucide.createIcons();
+      }
+
+      // ----------------------------------------------------
+      // GAME INITIALIZATION & STATS LOGIC
+      // ----------------------------------------------------
+      window.addEventListener('DOMContentLoaded', () => {
+        // High score loader
+        const savedHi = localStorage.getItem('gulberg_highscore');
+        if (savedHi) {
+          gameHighScore = parseInt(savedHi, 10);
+          document.getElementById('highscore-val').innerText = gameHighScore;
+        }
+
+        // Set Revive link dynamically
+        const reviveBtn = document.getElementById('revive-anchor-btn');
+        if (reviveBtn) {
+          reviveBtn.href = REVIVE_LINK;
+        }
+
+        // Initialize empty cells values
+        initGridBoard();
+        
+        // Render Board UI Grid
+        renderGridUI();
+
+        // Spawn Holding Tray Blocks shapes
+        generateNewHoldingShapes();
+
+        // Set up local leaderboard scores if empty
+        initLeaderboardStorage();
+
+        // Re-inject gorgeous Lucide Icons SVG graphics
+        lucide.createIcons();
+
+        // Interactive tick on logo click
+        document.getElementById('logo-trigger').addEventListener('click', () => {
+          Synth.playSoftTick();
+        });
+      });
+
+      function initGridBoard() {
+        gridBoard = [];
+        for (let r = 0; r < GRID_SIZE; r++) {
+          const rowArr = [];
+          for (let c = 0; c < GRID_SIZE; c++) {
+            rowArr.push({
+              filled: false,
+              color: '',
+              glowColor: '',
+              clearing: false
+            });
+          }
+          gridBoard.push(rowArr);
+        }
+      }
+
+      // Generates absolute random shape template with a runtime ID
+      function generateSingleRandomShape() {
+        const tempIdx = Math.floor(Math.random() * SHAPE_DECK_TEMPLATES.length);
+        const template = SHAPE_DECK_TEMPLATES[tempIdx];
+        
+        // Randomize color keys
+        const randomKey = PALETTE_KEYS[Math.floor(Math.random() * PALETTE_KEYS.length)];
+        const style = COLOR_PALETTES[randomKey];
+
+        return {
+          id: 'shape_' + Math.random().toString(36).substr(2, 9) + '_' + Date.now(),
+          matrix: template.matrix,
+          color: style.color,
+          glowColor: style.glow,
+          name: template.name
+        };
+      }
+
+      function generateNewHoldingShapes() {
+        currentHoldingShapes = [
+          generateSingleRandomShape(),
+          generateSingleRandomShape(),
+          generateSingleRandomShape()
+        ];
+        renderHoldingShapesUI();
+      }
+
+      // ----------------------------------------------------
+      // STATS MULTIPLIERS & CLEAR RENDERING PIPELINE
+      // ----------------------------------------------------
+      function updateScore(scoreToAdd) {
+        gameScore += scoreToAdd;
+        document.getElementById('score-val').innerText = gameScore;
+
+        if (gameScore > gameHighScore) {
+          gameHighScore = gameScore;
+          document.getElementById('highscore-val').innerText = gameHighScore;
+          localStorage.setItem('gulberg_highscore', gameHighScore.toString());
+        }
+      }
+
+      function changeCombo(nextVal) {
+        gameCombo = nextVal;
+        const valElem = document.getElementById('combo-val');
+        const cardElem = document.getElementById('combo-card-container');
+        const iconElem = document.getElementById('combo-badge-icon');
+        const stripElem = document.getElementById('combo-active-strip');
+
+        if (nextVal > gameMaxCombo) gameMaxCombo = nextVal;
+
+        if (nextVal > 0) {
+          valElem.innerText = nextVal + 'x';
+          valElem.className = 'text-3xl font-black font-mono text-pink-400 leading-none';
+          cardElem.className = "glass-panel rounded-2xl p-3 flex flex-col items-center justify-center relative overflow-hidden bg-gradient-to-tr from-purple-950/20 via-pink-950/10 to-slate-950 border-pink-500/20 shadow-md transition-all duration-300";
+          iconElem.className = 'h-3.5 w-3.5 text-orange-500 animate-bounce';
+          stripElem.className = 'absolute bottom-0 inset-x-0 h-0.5 bg-gradient-to-r from-purple-500 via-pink-500 to-red-500';
+        } else {
+          valElem.innerText = '0x';
+          valElem.className = 'text-2xl font-black font-mono text-gray-500 leading-none';
+          cardElem.className = 'glass-panel rounded-2xl p-3 flex flex-col items-center justify-center relative overflow-hidden border-white/5 shadow-md transition-all duration-300';
+          iconElem.className = 'h-3 w-3 text-gray-500';
+          stripElem.className = 'absolute bottom-0 inset-x-0 h-0.5 bg-transparent';
+        }
+      }
+
+      // Spawns highly polished scoring bubble animation directly inline
+      function triggerFloatingPointsPopBubble(targetR, targetC, pointsText, isHighlight) {
+        const queryCell = document.getElementById(`grid-cell-${targetR}-${targetC}`);
+        if (!queryCell) return;
+
+        const rect = queryCell.getBoundingClientRect();
+        const popDiv = document.createElement('div');
+        popDiv.innerText = pointsText;
+        popDiv.className = `fixed z-50 font-black text-2xl tracking-widest font-sans drop-shadow-[0_4px_10px_rgba(0,0,0,0.85)] pointer-events-none transition-all duration-1000 ease-out transform scale-110 ` + 
+          (isHighlight ? 'text-pink-400' : 'text-cyan-400');
+        
+        // Absolute body alignment placement
+        popDiv.style.left = `${rect.left + rect.width / 2 - 25}px`;
+        popDiv.style.top = `${rect.top - 20}px`;
+
+        document.getElementById('pop-container').appendChild(popDiv);
+
+        // Transition animate up
+        requestAnimationFrame(() => {
+          popDiv.style.transform = 'translateY(-100px) scale(1.3)';
+          popDiv.style.opacity = '0';
+        });
+
+        setTimeout(() => {
+          popDiv.remove();
+        }, 1100);
+      }
+
+      // ----------------------------------------------------
+      // DRAWING SHAPES AND THE GRID VIEWS (NEON / GLASS / RETRO)
+      // ----------------------------------------------------
+      function setThemeType(t) {
+        activeTheme = t;
+        
+        // Active pill classes toggles
+        const pNeon = document.getElementById('theme-btn-neon');
+        const pGlass = document.getElementById('theme-btn-glass');
+        const pRetro = document.getElementById('theme-btn-retro');
+
+        [pNeon, pGlass, pRetro].forEach(el => {
+          el.className = 'px-2.5 py-0.5 text-[11px] rounded-lg font-bold transition-all capitalize border border-transparent text-gray-400 hover:text-gray-200';
+        });
+
+        const activeBtn = document.getElementById(`theme-btn-${t}`);
+        activeBtn.className = 'px-2.5 py-0.5 text-[11px] rounded-lg font-bold transition-all capitalize border border-transparent bg-gradient-to-r from-cyan-500/20 to-purple-500/20 text-cyan-400 border-cyan-500/30';
+
+        // Re-render views
+        renderGridUI();
+        renderHoldingShapesUI();
+        if (Synth.isSfxEnabled) Synth.playSoftTick();
+      }
+
+      function renderGridUI() {
+        const container = document.getElementById('arcade-block-grid');
+        container.innerHTML = '';
+
+        // Standard lookup coordinates mapping helper for drop preview highlights
+        const previewMap = new Map();
+        currentHoverCells.forEach(cell => {
+          previewMap.set(`${cell.row},${cell.col}`, cell);
+        });
+
+        for (let r = 0; r < GRID_SIZE; r++) {
+          for (let c = 0; c < GRID_SIZE; c++) {
+            const cellState = gridBoard[r][c];
+            const hasFilled = cellState.filled;
+            const isClearing = cellState.clearing;
+            const previewCell = previewMap.get(`${r},${c}`);
+
+            const cellDiv = document.createElement('div');
+            cellDiv.id = `grid-cell-${r}-${c}`;
+            cellDiv.className = `aspect-square relative flex items-center justify-center select-none overflow-hidden transition-all duration-150 rounded-lg `;
+
+            // Base colors styling mapping based on active theme
+            if (isClearing) {
+              cellDiv.className += 'scale-90 animate-cell-burst z-10';
+              cellDiv.style.color = cellState.glowColor;
+              cellDiv.style.backgroundColor = cellState.glowColor;
+              cellDiv.style.boxShadow = `0 0 25px ${cellState.glowColor}, inset 0 0 10px rgba(255,255,255,0.85)`;
+            } else if (hasFilled) {
+              
+              if (activeTheme === 'neon') {
+                cellDiv.className += `bg-gradient-to-br ${cellState.color} border border-white/20 shadow-md`;
+                cellDiv.style.boxShadow = `0 0 10px ${cellState.glowColor}aa, inset 1px 1px 2px rgba(255,255,255,0.45)`;
+              } else if (activeTheme === 'glass') {
+                cellDiv.className += `bg-gradient-to-br ${cellState.color} border border-white/35 backdrop-blur-sm shadow-lg opacity-90`;
+                cellDiv.style.boxShadow = 'inset 1px 1px 4px rgba(255,255,255,0.6)';
+              } else if (activeTheme === 'retro') {
+                cellDiv.className += `bg-gradient-to-br ${cellState.color} !rounded-[4px] border-2 border-black classic-bevel shadow-[2px_2px_0px_#000]`;
+              }
+
+              // Visual gloss diagonals sheen
+              if (activeTheme !== 'retro') {
+                const shine = document.createElement('div');
+                shine.className = 'absolute top-0 left-0 w-full h-[35%] bg-gradient-to-b from-white/20 to-transparent pointer-events-none transform -skew-y-12';
+                cellDiv.appendChild(shine);
+              }
+
+            } else if (previewCell) {
+              // Drag spot / Click drop highlight preview
+              if (activeTheme === 'retro') {
+                cellDiv.className += 'border-2 border-dashed border-white/45 !rounded-[4px] cursor-pointer';
+                cellDiv.style.backgroundColor = `${previewCell.glowColor}50`;
+              } else {
+                cellDiv.className += 'animate-pulse border-2 border-dashed scale-[0.97] cursor-pointer';
+                cellDiv.style.borderColor = previewCell.glowColor;
+                cellDiv.style.backgroundColor = `${previewCell.glowColor}35`;
+                cellDiv.style.boxShadow = `0 0 12px ${previewCell.glowColor}`;
+              }
+            } else {
+              // Empty Cell slots
+              if (activeTheme === 'neon') {
+                cellDiv.className += 'bg-slate-950/50 hover:bg-cyan-950/15 border border-cyan-500/5 hover:border-cyan-500/15';
+              } else if (activeTheme === 'glass') {
+                cellDiv.className += 'bg-white/5 hover:bg-white/10 border border-white/5 hover:border-white/10 rounded-xl';
+              } else if (activeTheme === 'retro') {
+                cellDiv.className += 'bg-[#151c2d] hover:bg-[#1f2a40] border border-[#2d3a56] !rounded-sm';
+              }
+
+              if (activeTheme === 'retro') {
+                const coreDot = document.createElement('div');
+                coreDot.className = 'w-1.5 h-1.5 bg-[#1d273c] rounded-full pointer-events-none';
+                cellDiv.appendChild(coreDot);
+              }
+            }
+
+            // Bind listeners for placing clicking accessible mode
+            cellDiv.addEventListener('click', () => handleCellGridClick(r, c));
+            cellDiv.addEventListener('mouseenter', () => handleCellMouseEnter(r, c));
+
+            container.appendChild(cellDiv);
+          }
+        }
+      }
+
+      function renderHoldingShapesUI() {
+        const tray = document.getElementById('holding-deck-tray');
+        tray.innerHTML = '';
+
+        currentHoldingShapes.forEach((shape, index) => {
+          if (!shape) {
+            // Empty placeholder box
+            const placeholder = document.createElement('div');
+            placeholder.className = 'aspect-square flex items-center justify-center border-2 border-dashed border-white/5 rounded-2xl bg-black/25';
+            placeholder.innerHTML = `<div class="w-3.5 h-3.5 rounded-full border border-white/5 bg-white/5 animate-pulse"></div>`;
+            tray.appendChild(placeholder);
+            return;
+          }
+
+          const isSelected = selectedShapeIdx === index;
+          const maxDim = Math.max(shape.matrix.length, shape.matrix[0].length);
+          
+          // Set dynamic optimal pixel sizes to make the shapes prominently visible and beautiful
+          let cellSizePx = 22;
+          if (maxDim === 1) {
+            cellSizePx = 38;
+          } else if (maxDim === 2) {
+            cellSizePx = 30;
+          } else if (maxDim === 3) {
+            cellSizePx = 22;
+          } else {
+            cellSizePx = 16;
+          }
+
+          const holderDiv = document.createElement('div');
+          holderDiv.id = `shape-holder-${index}`;
+          holderDiv.className = `aspect-square rounded-2xl flex flex-col items-center justify-center p-1.5 transition-all duration-200 cursor-grab active:cursor-grabbing border touch-none ` +
+            (isSelected 
+              ? 'bg-gradient-to-br from-cyan-950/35 to-purple-950/35 border-cyan-400 shadow-xl neon-glow-cyan scale-102' 
+              : 'bg-slate-950/45 hover:bg-slate-900/45 border-white/5 hover:border-white/10');
+
+          // Shape matrix builder
+          const matrixContainer = document.createElement('div');
+          matrixContainer.className = 'flex flex-col gap-0.5 items-center justify-center';
+
+          shape.matrix.forEach((row, rIdx) => {
+            const rowDiv = document.createElement('div');
+            rowDiv.className = 'flex gap-0.5';
+
+            row.forEach((val, cIdx) => {
+              const pixelDiv = document.createElement('div');
+              pixelDiv.className = 'flex-shrink-0 relative overflow-hidden';
+              pixelDiv.style.width = `${cellSizePx}px`;
+              pixelDiv.style.height = `${cellSizePx}px`;
+
+              if (val === 0) {
+                pixelDiv.className += ' bg-transparent';
+              } else {
+                if (activeTheme === 'neon') {
+                  pixelDiv.className += ` bg-gradient-to-br ${shape.color} rounded-md border border-white/20`;
+                  pixelDiv.style.boxShadow = `0 0 6px ${shape.glowColor}aa, inset 1px 1px 1px rgba(255,255,255,0.3)`;
+                } else if (activeTheme === 'glass') {
+                  pixelDiv.className += ` bg-gradient-to-br ${shape.color} rounded-lg border border-white/25 backdrop-blur-sm`;
+                  pixelDiv.style.boxShadow = 'inset 1px 1px 2px rgba(255,255,255,0.5)';
+                } else if (activeTheme === 'retro') {
+                  pixelDiv.className += ` bg-gradient-to-br ${shape.color} !rounded-[3px] border-[1.5px] border-black classic-bevel shadow-[1px_1px_0px_#000]`;
+                }
+
+                if (activeTheme !== 'retro') {
+                  const subShine = document.createElement('div');
+                  subShine.className = 'absolute top-0 left-0 w-full h-[40%] bg-gradient-to-b from-white/20 to-transparent pointer-events-none -skew-y-12';
+                  pixelDiv.appendChild(subShine);
+                }
+              }
+
+              rowDiv.appendChild(pixelDiv);
+            });
+            matrixContainer.appendChild(rowDiv);
+          });
+
+          holderDiv.appendChild(matrixContainer);
+
+          // Indicator label tag
+          const labelTag = document.createElement('span');
+          if (isSelected) {
+            labelTag.className = 'text-[9px] font-bold text-cyan-400 mt-2 tracking-widest uppercase font-mono bg-cyan-950/60 border border-cyan-800/40 px-1.5 py-0.5 rounded-full animate-pulse leading-none';
+            labelTag.innerText = 'READY';
+          } else {
+            labelTag.className = 'text-[8.5px] font-bold text-gray-500 mt-2 tracking-widest uppercase font-mono leading-none';
+            labelTag.innerText = 'DRAG / TAP';
+          }
+          holderDiv.appendChild(labelTag);
+
+          // Pointer listeners for Drag Event triggers
+          holderDiv.addEventListener('pointerdown', (e) => triggerShapeHoldingDragStart(e, shape, index));
+          holderDiv.addEventListener('click', (e) => {
+            e.stopPropagation();
+            triggerShapeHoldingDeckSelect(shape, index);
+          });
+
+          tray.appendChild(holderDiv);
+        });
+      }
+
+      // ----------------------------------------------------
+      // HOVER PREVIEWS AND DRAG CALCULATIONS Engine
+      // ----------------------------------------------------
+      function checkPlacementAllowed(board, shape, targetRow, targetCol) {
+        const matrix = shape.matrix;
+        const shRowLen = matrix.length;
+        const shColLen = matrix[0].length;
+
+        for (let r = 0; r < shRowLen; r++) {
+          for (let c = 0; c < shColLen; c++) {
+            if (matrix[r][c] === 1) {
+              const grR = targetRow + r;
+              const grC = targetCol + c;
+
+              // Out of board boundaries check
+              if (grR < 0 || grR >= GRID_SIZE || grC < 0 || grC >= GRID_SIZE) {
+                return false;
+              }
+
+              // Overlaps collision check
+              if (board[grR][grC].filled) {
+                return false;
+              }
+            }
+          }
+        }
+        return true;
+      }
+
+      function updateActivePreviewGrid(shape, r, c) {
+        if (checkPlacementAllowed(gridBoard, shape, r, c)) {
+          const buffer = [];
+          const matrix = shape.matrix;
+          for (let ri = 0; ri < matrix.length; ri++) {
+            for (let ci = 0; ci < matrix[0].length; ci++) {
+              if (matrix[ri][ci] === 1) {
+                buffer.push({
+                  row: r + ri,
+                  col: c + ci,
+                  color: shape.color,
+                  glowColor: shape.glowColor
+                });
+              }
+            }
+          }
+          currentHoverCells = buffer;
+          currentHoverRow = r;
+          currentHoverCol = c;
+        } else {
+          currentHoverCells = [];
+          currentHoverRow = null;
+          currentHoverCol = null;
+        }
+        renderGridUI();
+      }
+
+      // Trackpad / Select Click Drop Coordinator
+      function triggerShapeHoldingDeckSelect(shape, idx) {
+        if (selectedShapeIdx === idx) {
+          selectedShapeObj = null;
+          selectedShapeIdx = null;
+          currentHoverCells = [];
+          document.getElementById('action-tip-banner').style.display = 'none';
+        } else {
+          selectedShapeObj = shape;
+          selectedShapeIdx = idx;
+          document.getElementById('action-tip-banner').style.display = 'flex';
+          if (Synth.isSfxEnabled) Synth.playSoftTick();
+        }
+        renderHoldingShapesUI();
+      }
+
+      function handleCellGridClick(r, c) {
+        if (!selectedShapeObj || selectedShapeIdx === null) return;
+
+        if (checkPlacementAllowed(gridBoard, selectedShapeObj, r, c)) {
+          placeBlockShapeCore(selectedShapeObj, selectedShapeIdx, r, c);
+          selectedShapeObj = null;
+          selectedShapeIdx = null;
+          document.getElementById('action-tip-banner').style.display = 'none';
+        } else {
+          Synth.playBuzzerIllegal();
+        }
+      }
+
+      function handleCellMouseEnter(r, c) {
+        if (!selectedShapeObj) return;
+        updateActivePreviewGrid(selectedShapeObj, r, c);
+      }
+
+      // Standard Mouse/Touch Drag Coordination Event Loop Handlers
+      function triggerShapeHoldingDragStart(e, shape, idx) {
+        if (e.pointerType === 'mouse' && e.button !== 0) return; // Only trigger for left clicks on mouse
+        e.preventDefault();
+
+        // Capture pointer so pointermove events continue even if finger leaves elements bounds
+        draggedElementSource = e.currentTarget;
+        try {
+          draggedElementSource.setPointerCapture(e.pointerId);
+        } catch (err) {}
+
+        // Clear select modes
+        selectedShapeObj = null;
+        selectedShapeIdx = null;
+        document.getElementById('action-tip-banner').style.display = 'none';
+
+        draggedShapeObj = shape;
+        draggedShapeIdx = idx;
+
+        // Customise the visible portal ghost overlays structure
+        const ghost = document.getElementById('floating-drag-ghost');
+        ghost.innerHTML = '';
+        ghost.style.display = 'flex';
+
+        // Miniature sizing within ghost of blocks
+        const ghostCellSizeClass = 'w-8 h-8';
+
+        shape.matrix.forEach((row, rIdx) => {
+          const blockRow = document.createElement('div');
+          blockRow.className = 'flex gap-1';
+
+          row.forEach((v, cIdx) => {
+            const pixel = document.createElement('div');
+            pixel.className = `${ghostCellSizeClass} flex-shrink-0 relative overflow-hidden `;
+
+            if (v === 0) {
+              pixel.className += 'bg-transparent';
+            } else {
+              if (activeTheme === 'neon') {
+                pixel.className += `bg-gradient-to-br ${shape.color} rounded-md border border-white/20`;
+                pixel.style.boxShadow = `0 0 10px ${shape.glowColor}, inset 1px 1px 1px rgba(255,255,255,0.45)`;
+              } else if (activeTheme === 'glass') {
+                pixel.className += `bg-gradient-to-br ${shape.color} rounded-lg border border-white/25 backdrop-blur-sm shadow-md`;
+              } else if (activeTheme === 'retro') {
+                pixel.className += `bg-gradient-to-br ${shape.color} !rounded-[3px] border-[1.5px] border-black classic-bevel shadow-[1.5px_1.5px_0px_#000]`;
+              }
+
+              if (activeTheme !== 'retro') {
+                const subShine = document.createElement('div');
+                subShine.className = 'absolute top-0 left-0 w-full h-[35%] bg-gradient-to-b from-white/20 to-transparent pointer-events-none transform -skew-y-12';
+                pixel.appendChild(subShine);
+              }
+            }
+
+            blockRow.appendChild(pixel);
+          });
+          ghost.appendChild(blockRow);
+        });
+
+        const ghostCellVal = 32; // match w-8 h-8 equivalent size
+        const widthGhost = shape.matrix[0].length * ghostCellVal + (shape.matrix[0].length - 1) * 4;
+        const heightGhost = shape.matrix.length * ghostCellVal + (shape.matrix.length - 1) * 4;
+
+        dragOffset = {
+          x: widthGhost / 2,
+          y: heightGhost / 2
+        };
+
+        // Render positions
+        ghost.style.left = `${e.clientX - dragOffset.x}px`;
+        ghost.style.top = `${e.clientY - dragOffset.y - 45}px`;
+
+        document.body.classList.add('drag-active');
+
+        // Pointer moves mapping
+        window.addEventListener('pointermove', onDraggingPointerMove);
+        window.addEventListener('pointerup', onDraggingPointerUp);
+
+        if (Synth.isSfxEnabled) Synth.playSoftTick();
+      }
+
+      function onDraggingPointerMove(e) {
+        if (!draggedShapeObj) return;
+
+        const ghost = document.getElementById('floating-drag-ghost');
+        ghost.style.left = `${e.clientX - dragOffset.x}px`;
+        ghost.style.top = `${e.clientY - dragOffset.y - 45}px`;
+
+        const testX = e.clientX;
+        const testY = e.clientY - 45;
+
+        // Ultra-precise and buttery smooth bounding-box mapping for gapless drop detection:
+        const gridElement = document.getElementById('arcade-block-grid');
+        if (gridElement) {
+          const rect = gridElement.getBoundingClientRect();
+          if (testX >= rect.left && testX <= rect.right && testY >= rect.top && testY <= rect.bottom) {
+            const pctX = (testX - rect.left) / rect.width;
+            const pctY = (testY - rect.top) / rect.height;
+            const hoverC = Math.floor(pctX * 8);
+            const hoverR = Math.floor(pctY * 8);
+
+            if (hoverR >= 0 && hoverR < 8 && hoverC >= 0 && hoverC < 8) {
+              const rOffset = Math.floor(draggedShapeObj.matrix.length / 2);
+              const cOffset = Math.floor(draggedShapeObj.matrix[0].length / 2);
+
+              let targetRow = hoverR - rOffset;
+              let targetCol = hoverC - cOffset;
+
+              // Automatic border clamping for a professional, comfortable snapping experience near board margins
+              targetRow = Math.max(0, Math.min(8 - draggedShapeObj.matrix.length, targetRow));
+              targetCol = Math.max(0, Math.min(8 - draggedShapeObj.matrix[0].length, targetCol));
+
+              updateActivePreviewGrid(draggedShapeObj, targetRow, targetCol);
+              return;
+            }
+          }
+        }
+
+        // Clean values out otherwise when dragged completely outside the board boundaries
+        currentHoverCells = [];
+        currentHoverRow = null;
+        currentHoverCol = null;
+        renderGridUI();
+      }
+
+      function onDraggingPointerUp(e) {
+        if (!draggedShapeObj) return;
+
+        window.removeEventListener('pointermove', onDraggingPointerMove);
+        window.removeEventListener('pointerup', onDraggingPointerUp);
+
+        // Safely release the pointer captures
+        if (draggedElementSource) {
+          try {
+            draggedElementSource.releasePointerCapture(e.pointerId);
+          } catch(err) {}
+          draggedElementSource = null;
+        }
+
+        document.body.classList.remove('drag-active');
+        document.getElementById('floating-drag-ghost').style.display = 'none';
+
+        if (currentHoverCells.length > 0 && currentHoverRow !== null && currentHoverCol !== null) {
+          placeBlockShapeCore(draggedShapeObj, draggedShapeIdx, currentHoverRow, currentHoverCol);
+        } else {
+          if (Synth.isSfxEnabled) Synth.playSoftTick();
+        }
+
+        draggedShapeObj = null;
+        draggedShapeIdx = null;
+        currentHoverCells = [];
+        currentHoverRow = null;
+        currentHoverCol = null;
+
+        renderGridUI();
+        renderHoldingShapesUI();
+      }
+
+      // ----------------------------------------------------
+      // CONSOLIDATED PLACEMENT MOVE AND REFITTING CORE
+      // ----------------------------------------------------
+      function placeBlockShapeCore(shape, trayIdx, trRow, trCol) {
+        const matrix = shape.matrix;
+
+        // 1. Burn block values onto board grid
+        for (let r = 0; r < matrix.length; r++) {
+          for (let c = 0; c < matrix[0].length; c++) {
+            if (matrix[r][c] === 1) {
+              const gbR = trRow + r;
+              const gbC = trCol + c;
+              gridBoard[gbR][gbC] = {
+                filled: true,
+                color: shape.color,
+                glowColor: shape.glowColor,
+                clearing: false
+              };
+            }
+          }
+        }
+
+        // 2. Play tactile thump sound
+        Synth.playThumpPlace();
+
+        // 3. Score base placement points (10 per cell)
+        const filledCellsCount = matrix.flat().filter(x => x === 1).length;
+        let turnPointsAccumulation = filledCellsCount * 10;
+
+        // 4. Remove block from hold slots
+        currentHoldingShapes[trayIdx] = null;
+
+        // 5. Scan double axis lanes for clears
+        const rowsToClear = [];
+        const colsToClear = [];
+
+        // Rows scanner
+        for (let r = 0; r < GRID_SIZE; r++) {
+          let rowIsFull = true;
+          for (let c = 0; c < GRID_SIZE; c++) {
+            if (!gridBoard[r][c].filled) {
+              rowIsFull = false;
+              break;
+            }
+          }
+          if (rowIsFull) rowsToClear.push(r);
+        }
+
+        // Column scanner
+        for (let c = 0; c < GRID_SIZE; c++) {
+          let colIsFull = true;
+          for (let r = 0; r < GRID_SIZE; r++) {
+            if (!gridBoard[r][c].filled) {
+              colIsFull = false;
+              break;
+            }
+          }
+          if (colIsFull) colsToClear.push(c);
+        }
+
+        const linesCount = rowsToClear.length + colsToClear.length;
+
+        if (linesCount > 0) {
+          // Flag clear cells to spawn css sparkles
+          rowsToClear.forEach(r => {
+            for (let c = 0; c < GRID_SIZE; c++) {
+              gridBoard[r][c].clearing = true;
+            }
+          });
+          colsToClear.forEach(c => {
+            for (let r = 0; r < GRID_SIZE; r++) {
+              gridBoard[r][c].clearing = true;
+            }
+          });
+
+          // Compute scoring with Combos
+          const nextComboNum = gameCombo + 1;
+          const lineGains = (linesCount * 100) * nextComboNum;
+          turnPointsAccumulation += lineGains;
+
+          updateScore(turnPointsAccumulation);
+          changeCombo(nextComboNum);
+
+          // Spawn score notifications
+          triggerFloatingPointsPopBubble(4, 4, `+${turnPointsAccumulation} COMBO!`, linesCount > 1);
+
+          // Force temporary render to visible sparkle pulses
+          renderGridUI();
+
+          setTimeout(() => {
+            // Nullify cells
+            for (let r = 0; r < GRID_SIZE; r++) {
+              for (let c = 0; c < GRID_SIZE; c++) {
+                if (gridBoard[r][c].clearing) {
+                  gridBoard[r][c] = {
+                    filled: false,
+                    color: '',
+                    glowColor: '',
+                    clearing: false
+                  };
+                }
+              }
+            }
+
+            Synth.playChimeClear(nextComboNum);
+            
+            // Finish deck and refit check after deletion completes
+            finalizeBoardPostPlacement(turnPointsAccumulation);
+
+          }, 350);
+
+        } else {
+          // No clear sequential line, combo resets to zero
+          changeCombo(0);
+          updateScore(turnPointsAccumulation);
+          finalizeBoardPostPlacement(0);
+        }
+
+        blocksPlacedCount++;
+      }
+
+      function finalizeBoardPostPlacement(pointsGathered) {
+        // Refill shapes deck if empty
+        const shapesLeft = currentHoldingShapes.filter(s => s !== null).length;
+        if (shapesLeft === 0) {
+          generateNewHoldingShapes();
+          if (Synth.isSfxEnabled) Synth.playSoftTick();
+        } else {
+          renderHoldingShapesUI();
+        }
+
+        // Force board re-draw
+        renderGridUI();
+
+        // Scan gameover states
+        triggerGameOverCheck();
+      }
+
+      // Check if grid board can slot any of the remaining shapes
+      function triggerGameOverCheck() {
+        const remaining = currentHoldingShapes.filter(s => s !== null);
+        if (remaining.length === 0) return;
+
+        for (const shape of remaining) {
+          const rowsBound = GRID_SIZE - shape.matrix.length;
+          const colsBound = GRID_SIZE - shape.matrix[0].length;
+
+          for (let r = 0; r <= rowsBound; r++) {
+            for (let c = 0; c <= colsBound; c++) {
+              if (checkPlacementAllowed(gridBoard, shape, r, c)) {
+                // One active spot exists, cancel game over
+                return;
+              }
+            }
+          }
+        }
+
+        // Game Over!
+        openGameOverScreenModal();
+      }
+
+      // ----------------------------------------------------
+      // LOCAL LEADERBOARDS & GAMEOVER SCREEN
+      // ----------------------------------------------------
+      function openGameOverScreenModal() {
+        Synth.playGameOverSweep();
+
+        document.getElementById('go-final-score').innerText = gameScore;
+        document.getElementById('go-pb-status').innerHTML = `<i data-lucide="award" class="h-3.5 w-3.5 text-yellow-400"></i> BEST HIGH SCORE: ${gameHighScore}`;
+
+        // Verify high score banner tag
+        if (gameScore >= gameHighScore && gameScore > 0) {
+          document.getElementById('new-record-tag').classList.remove('hidden');
+        } else {
+          document.getElementById('new-record-tag').classList.add('hidden');
+        }
+
+        document.getElementById('stat-blocks').innerText = blocksPlacedCount;
+        document.getElementById('stat-combo').innerText = gameMaxCombo + 'x';
+
+        // Toggle visibility overlays
+        document.getElementById('gameover-modal-overlay').classList.remove('hidden');
+        document.getElementById('submission-card-form').classList.remove('hidden');
+
+        renderLocalScoresDisplayList();
+        lucide.createIcons();
+      }
+
+      function initLeaderboardStorage() {
+        const boardsExist = localStorage.getItem('gulberg_leaders');
+        if (!boardsExist) {
+          const defaultSeed = [
+            { name: 'CHAMP_GULBERG', score: 1200, date: '2026-06-01' },
+            { name: 'ARCADE_BOSS', score: 850, date: '2026-06-03' },
+            { name: 'NEON_RIDER', score: 500, date: '2026-06-05' }
+          ];
+          localStorage.setItem('gulberg_leaders', JSON.stringify(defaultSeed));
+        }
+      }
+
+      function renderLocalScoresDisplayList() {
+        const listDiv = document.getElementById('modal-scores-list');
+        listDiv.innerHTML = '';
+
+        const scoreFeed = JSON.parse(localStorage.getItem('gulberg_leaders') || '[]');
+
+        if (scoreFeed.length === 0) {
+          listDiv.innerHTML = `<p class="text-gray-500 text-center py-2">No scores listed yet. High five!</p>`;
+          return;
+        }
+
+        scoreFeed.forEach((record, idx) => {
+          const row = document.createElement('div');
+          row.className = "flex items-center justify-between py-1 border-b border-white/5 last:border-0 text-gray-300";
+          row.innerHTML = `
+            <span class="flex items-center gap-1.5">
+              <span class="text-[10px] text-gray-500 font-bold w-4">#${idx + 1}</span>
+              <span class="font-extrabold text-white">${record.name}</span>
+            </span>
+            <span class="flex items-center gap-2">
+              <span class="text-[10px] text-gray-500">${record.date}</span>
+              <span class="font-black text-white w-12 text-right">${record.score}</span>
+            </span>
+          `;
+          listDiv.appendChild(row);
+        });
+      }
+
+      // Handle custom leaderboard additions input submissions
+      document.getElementById('submission-card-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const input = document.getElementById('player-initials-input');
+        const username = input.value.trim().toUpperCase() || 'ARCADE_FAN';
+
+        const newScoreObj = {
+          name: username.slice(0, 15),
+          score: gameScore,
+          date: new Date().toISOString().split('T')[0]
+        };
+
+        const activeFeed = JSON.parse(localStorage.getItem('gulberg_leaders') || '[]');
+        const updatedFeed = [...activeFeed, newScoreObj]
+          .sort((a, b) => b.score - a.score)
+          .slice(0, 5); // Keep Top Five local scores
+
+        localStorage.setItem('gulberg_leaders', JSON.stringify(updatedFeed));
+        
+        // Hide submission card input box
+        document.getElementById('submission-card-form').classList.add('hidden');
+        renderLocalScoresDisplayList();
+
+        if (Synth.isSfxEnabled) Synth.playChimeClear(2);
+      });
+
+      // ----------------------------------------------------
+      // RESET CONTROLLERS
+      // ----------------------------------------------------
+      function triggerBoardReset() {
+        // Simple flash transition effects
+        const frame = document.getElementById('arcade-block-grid');
+        frame.style.opacity = '0.35';
+        frame.style.transform = 'scale(0.95)';
+
+        setTimeout(() => {
+          gameScore = 0;
+          gameCombo = 0;
+          gameMaxCombo = 0;
+          blocksPlacedCount = 0;
+
+          document.getElementById('score-val').innerText = '0';
+          changeCombo(0);
+
+          initGridBoard();
+          renderGridUI();
+          generateNewHoldingShapes();
+
+          frame.style.opacity = '1';
+          frame.style.transform = 'scale(1)';
+
+          if (Synth.isSfxEnabled) Synth.playChimeClear(1);
+        }, 200);
+      }
+
+      function restartFromGameOver() {
+        document.getElementById('gameover-modal-overlay').classList.add('hidden');
+        triggerBoardReset();
+      }
+
+      function triggerBoardRevive(e) {
+        // Collect all cells that are currently filled with a block
+        const filledCells = [];
+        for (let r = 0; r < GRID_SIZE; r++) {
+          for (let c = 0; c < GRID_SIZE; c++) {
+            if (gridBoard[r][c] && gridBoard[r][c].filled) {
+              filledCells.push({ r, c });
+            }
+          }
+        }
+
+        if (filledCells.length > 0) {
+          // Shuffle elements randomly to determine which half to delete
+          filledCells.sort(() => Math.random() - 0.5);
+
+          // Clear exactly half of the cells
+          const countToClear = Math.ceil(filledCells.length / 2);
+          for (let i = 0; i < countToClear; i++) {
+            const { r, c } = filledCells[i];
+            gridBoard[r][c] = {
+              filled: false,
+              color: '',
+              glowColor: '',
+              clearing: false
+            };
+          }
+
+          // Trigger a beautiful floating points pop notification
+          triggerFloatingPointsPopBubble(3, 3, "REVIVED!", false);
+        }
+
+        // Hide game over overlay and render update
+        document.getElementById('gameover-modal-overlay').classList.add('hidden');
+        renderGridUI();
+        renderHoldingShapesUI();
+
+        if (Synth.isSfxEnabled) {
+          Synth.playChimeClear(3);
+        }
+      }
+    </script>
+  </body>
+</html>
